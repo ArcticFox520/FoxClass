@@ -36,12 +36,6 @@ export function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function localTimeString(date = new Date()) {
-  const hour = String(date.getHours()).padStart(2, '0');
-  const minute = String(date.getMinutes()).padStart(2, '0');
-  return `${hour}:${minute}`;
-}
-
 export function weekDatesFor(semester, week, today = null) {
   const { startDate } = weekRange(semester, week);
   const start = parseDateUTC(startDate);

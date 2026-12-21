@@ -5,16 +5,15 @@
    Light by default; dark with <html data-theme="dark">, or follows the system
    when <html> has no data-theme at all.
 
-   Read ../SKILL.md first. In short:
+   Design rules:
      - paper, ink and one yellow; yellow means "here" or "you can act on this"
      - cut corners on whatever can be pressed; hairlines, not boxes
      - real fields (numbers, dates, counts) in the wide face, tabular figures
      - motion is short, hard and mechanical, and switches off under
        prefers-reduced-motion
 
-   Fonts are not loaded here. Self-host them (see references/tokens.md):
-     a wide geometric sans for Latin and figures (Saira, variable width and
-     weight) and a heavy-capable Chinese sans (Noto Sans SC / 思源黑体).
+   Latin and figures use the self-hosted Saira font (see app.css); Chinese text
+   falls back to the system Chinese sans.
    ========================================================================== */
 
 /* ---------- 1. tokens ---------- */
@@ -1791,8 +1790,8 @@ a.ef-record:is(:hover, :focus-visible) > * {
   margin: 0.45rem 0;
 }
 
-/* Bottom sheet and dialog, on <dialog>. Open with showModal(); fx.js
-   wireDialogs() runs the open and close motion and handles Esc.
+/* Bottom sheet and dialog, on <dialog>. Open with showModal(); app.js handles
+   Esc, backdrop taps and history state.
    Sheet: top-left corner cut, a hatch band with a grabber, eyebrow + title.
    Dialog: a panel with the heavy tab, bottom-right corner cut. */
 .ef-drawer,
@@ -1905,7 +1904,7 @@ a.ef-record:is(:hover, :focus-visible) > * {
 }
 
 /* Toast: a dark bar with a yellow flag down the left, one line, then gone.
-   fx.js toast('已保存。') makes one. */
+   fx.js 的 toast() 负责创建并移除它。 */
 .ef-toast {
   position: fixed;
   left: var(--ef-pad);
@@ -2008,14 +2007,6 @@ a.ef-record:is(:hover, :focus-visible) > * {
    Every entrance has a way out. Exits run at about two-thirds of the entrance
    and always use mech: they start slow and shut hard, like a gate. */
 @media (prefers-reduced-motion: no-preference) {
-  /* a block appears wiped in from the left: a notice, a toast, a new row */
-  .ef-in-wipe {
-    animation: ef-wipe-in 280ms var(--ef-mech) both;
-  }
-  /* a block leaves wiped out to the right (fx.js removeRow() uses it) */
-  .ef-out-wipe {
-    animation: ef-wipe-out 200ms var(--ef-mech) both;
-  }
   .ef-drawer[open] > .body {
     animation: ef-sheet-in 360ms var(--ef-mech) both;
   }
@@ -2026,15 +2017,6 @@ a.ef-record:is(:hover, :focus-visible) > * {
   .ef-dialog[open] > * {
     animation: ef-power 280ms var(--ef-mech) both;
   }
-  .ef-drawer.is-closing > .body {
-    animation: ef-sheet-out 240ms var(--ef-mech) both;
-  }
-  .ef-dialog.is-closing > * {
-    animation: ef-shut 180ms var(--ef-mech) both;
-  }
-  :is(.ef-drawer, .ef-dialog).is-closing::backdrop {
-    animation: ef-fade 160ms linear reverse both;
-  }
   .ef-toast {
     animation: ef-wipe-in 280ms var(--ef-mech) both;
   }
@@ -2044,13 +2026,6 @@ a.ef-record:is(:hover, :focus-visible) > * {
   /* unknown progress: a run of yellow cells walks across, and stops when done */
   .ef-progress.is-unknown > i {
     animation: ef-run 1.2s steps(24) infinite;
-  }
-  /* "done": after a save, yellow passes once through the button and out */
-  .ef-btn.is-done {
-    color: var(--ef-on-signal);
-  }
-  .ef-btn.is-done::before {
-    animation: ef-done 600ms var(--ef-mech);
   }
 }
 
@@ -2104,27 +2079,6 @@ a.ef-record:is(:hover, :focus-visible) > * {
     --run-at: 100%;
   }
 }
-@keyframes ef-done {
-  0% {
-    transform: translateX(-101%);
-  }
-  45%,
-  60% {
-    transform: none;
-  }
-  100% {
-    transform: translateX(101%);
-  }
-}
-
-/* Switching themes: fx.js wireTheme() may uncover the new theme in a circle
-   from the toggle. The page shutter must not run at the same time. */
-:root.ef-theming::view-transition-old(root),
-:root.ef-theming::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
 @media (prefers-reduced-motion: reduce) {
   :is(.ef-drawer, .ef-dialog)::backdrop {
     animation: none !important;
@@ -2133,7 +2087,7 @@ a.ef-record:is(:hover, :focus-visible) > * {
 
 /* ---------- 14. variants ----------
    The same grammar with a different face, so two products built from this kit
-   do not look like one. Set the attributes on <html> (assets/variant.js reads
+   do not look like one. Set the attributes on <html> (public/variant.js reads
    ?variant= or the single axes from the address, and data-ef-variant presets):
      data-ef-accent   yellow (default) | lime | ice | amber
      data-ef-paper    neutral (default) | warm | cool
@@ -2142,7 +2096,7 @@ a.ef-record:is(:hover, :focus-visible) > * {
      data-ef-density  standard (default) | compact | roomy
      data-ef-motion   full (default) | calm   (calm: no entrances; responses stay)
    Any other accent works if text in ink on it reaches 7:1 and it is not red
-   (red means deleting). Rules and presets: references/variation.md. */
+   (red means deleting). */
 
 :root[data-ef-accent='lime'] {
   --ef-signal: #b8ff3d;

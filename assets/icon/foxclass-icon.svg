@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108" role="img" aria-label="FoxClass app icon">
+  <title>FoxClass</title>
+  <rect width="108" height="108" fill="#171717"/>
+  <g>
+    <path fill="#F2F2F0" d="M33 33 39 27H45V81H33Z"/>
+    <path fill="#F2F2F0" d="M45 27H71L77 33V39H45Z"/>
+    <path fill="#F2F2F0" d="M45 48H69V54L63 60H45Z"/>
+    <path fill="#FFFA00" d="M61 66H75V74L69 80H61Z"/>
+  </g>
+</svg>

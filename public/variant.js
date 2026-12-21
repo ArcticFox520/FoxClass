@@ -1,11 +1,6 @@
-// variant.js: picks a variant before the page paints. Load it in <head> as a
-// plain (not module) script, before the stylesheet:
-//   <script src="../assets/variant.js"></script>
-// It sets data-ef-* on <html> from, in order of strength:
-//   the address: ?variant=coldstore or single axes (?accent=ice&cut=tight …)
-//   attributes already written on <html> (data-ef-variant="site", data-ef-accent=…)
-// The axes and presets are explained in references/variation.md and match
-// the "variant" block in tokens.json.
+// 在页面绘制前应用主题变体：读取地址栏参数或 <html> 上已有的 data-ef-* 属性，
+// 再写入对应的 data-ef-* 属性。预设与可调维度见 endfield.css 末尾的 variants 一节。
+// 必须以普通脚本形式在 <head> 中于样式表之前加载。
 (() => {
   const presets = {
     standard: {},

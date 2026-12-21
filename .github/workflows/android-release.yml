@@ -1,0 +1,236 @@
+name: Android Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release 标签（可选，需与当前 versionName 匹配，形如 v3.0.0；仅用于 GitHub Release，不修改 Android 版本号）'
+        required: false
+        default: ''
+        type: string
+      publish_release:
+        description: '是否创建 GitHub Release（默认 false：仅签名构建并上传 APK artifact）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4.1.0
+        with:
+          version: 11.28.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4.4.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 读取 Android 版本信息
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*"\([^"]*\)".*/\1/p' android/app/build.gradle | head -n 1)
+          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*\([0-9][0-9]*\).*/\1/p' android/app/build.gradle | head -n 1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::无法从 android/app/build.gradle 解析 versionName/versionCode"
+            exit 1
+          fi
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "应用版本：$VERSION_NAME ($VERSION_CODE)"
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 运行测试
+        run: pnpm test
+
+      - name: 构建 Web 资源
+        run: pnpm build
+
+      - name: 同步 Capacitor Android 工程
+        run: pnpm exec cap sync android
+
+      - name: 校验签名 Secrets
+        env:
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::缺少 GitHub Actions Secret: $name"
+              exit 1
+            fi
+          done
+          echo "签名 Secrets 已配置齐全"
+
+      - name: 解码 release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::keystore 解码失败或内容为空"
+            exit 1
+          fi
+          echo "keystore 已写入 Runner 临时目录"
+
+      - name: 准备 Android SDK 35
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::未找到 Android SDK"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK_ROOT/platforms/android-35" ] || [ ! -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            SDKMANAGER=$(command -v sdkmanager || true)
+            if [ -z "$SDKMANAGER" ] && [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            if [ -z "$SDKMANAGER" ]; then
+              echo "::error::缺少 sdkmanager，无法安装 Android SDK 35"
+              exit 1
+            fi
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "platform-tools" >/dev/null
+          fi
+
+      - name: 执行 Release 签名构建
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon assembleRelease
+
+      - name: 校验 APK 与签名
+        run: |
+          set -euo pipefail
+          APK_DIR="android/app/build/outputs/apk/release"
+          APK=$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' | head -n 1)
+          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+            echo "::error::未找到非空的 Release APK"
+            exit 1
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=""
+          for candidate in "$SDK_ROOT/build-tools/35.0.0/apksigner" "$(command -v apksigner || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              APKSIGNER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::未找到 apksigner，无法验证签名"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          OUTPUT_APK="$RUNNER_TEMP/FoxClass-v${{ steps.version.outputs.version_name }}-release.apk"
+          cp "$APK" "$OUTPUT_APK"
+          echo "APK_PATH=$OUTPUT_APK" >> "$GITHUB_ENV"
+          sha256sum "$OUTPUT_APK"
+
+      - name: 上传 APK artifact
+        uses: actions/upload-artifact@v4.6.1
+        with:
+          name: FoxClass-v${{ steps.version.outputs.version_name }}-release-apk
+          path: ${{ env.APK_PATH }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: 清理临时 keystore
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f "${RUNNER_TEMP}/release.keystore"
+          echo "临时 keystore 已清理"
+
+  release:
+    if: ${{ inputs.publish_release && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 下载 APK artifact
+        uses: actions/download-artifact@v4.1.7
+        with:
+          name: FoxClass-v${{ needs.build.outputs.version_name }}-release-apk
+          path: release-artifact
+
+      - name: 校验并创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          EXPECTED_TAG="v$VERSION_NAME"
+          if [ -n "$RELEASE_TAG_INPUT" ] && [ "$RELEASE_TAG_INPUT" != "$EXPECTED_TAG" ]; then
+            echo "::error::release_tag ($RELEASE_TAG_INPUT) 与当前 Android versionName ($VERSION_NAME) 不一致；请先更新 android/app/build.gradle 中的 versionName/versionCode"
+            exit 1
+          fi
+          TAG="$EXPECTED_TAG"
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Release 标签格式无效：$TAG"
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG 已存在，拒绝覆盖"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::标签 $TAG 已存在，拒绝复用"
+            exit 1
+          fi
+          APK=$(find release-artifact -type f -name 'FoxClass-*-release.apk' | head -n 1)
+          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+            echo "::error::artifact 中缺少 APK"
+            exit 1
+          fi
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "FoxClass $TAG" \
+            --notes "FoxClass $TAG
+
+- versionName: $VERSION_NAME
+- versionCode: $VERSION_CODE
+- 由手动触发的 Android Release Build 工作流构建并通过签名校验" \
+            --target "$GITHUB_SHA"

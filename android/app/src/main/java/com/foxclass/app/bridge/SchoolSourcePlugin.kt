@@ -174,12 +174,6 @@ class SchoolSourcePlugin : Plugin() {
         }
     }
 
-    @PluginMethod
-    fun getLoginDiagnostics(call: PluginCall) {
-        // Kept deliberately empty until sanitized native diagnostics are wired in stage 8.
-        call.resolve(JSObject().put("events", JSArray()))
-    }
-
     private fun runSource(call: PluginCall, block: (String, SchoolSourceAdapter) -> Unit) {
         try {
             val sourceId = call.getString("sourceId")?.takeIf { it.isNotBlank() }

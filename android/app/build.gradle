@@ -1,6 +1,16 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+def releaseSigning = [
+    storeFile: System.getenv('RELEASE_KEYSTORE_PATH'),
+    storePassword: System.getenv('RELEASE_KEYSTORE_PASSWORD'),
+    keyAlias: System.getenv('RELEASE_KEY_ALIAS'),
+    keyPassword: System.getenv('RELEASE_KEY_PASSWORD'),
+]
+def hasReleaseSigning = releaseSigning.values().every {
+    it != null && !it.trim().isEmpty()
+}
+
 android {
     namespace "com.foxclass.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -21,10 +31,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {
@@ -57,11 +80,15 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
+tasks.matching {
+    it.name == 'assembleRelease' || it.name == 'bundleRelease' || it.name == 'packageRelease'
+}.configureEach {
+    doFirst {
+        if (!hasReleaseSigning) {
+            throw new GradleException(
+                'Release signing is not configured: set RELEASE_KEYSTORE_PATH, ' +
+                'RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD and RELEASE_KEYSTORE_PASSWORD'
+            )
+        }
     }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }

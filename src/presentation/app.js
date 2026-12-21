@@ -1232,10 +1232,6 @@ export function mountFoxClassApp({
   let notificationSyncTimer = null;
   let lastRenderedRoute = null;
 
-  function setNotice(text, flag = '说明') {
-    state.notice = text ? { text, flag } : null;
-  }
-
   function ensureAttentionDialog() {
     if (attentionDialog) return attentionDialog;
     const dialog = document.createElement('dialog');

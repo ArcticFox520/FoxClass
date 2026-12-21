@@ -53,6 +53,5 @@ export function createSchoolSourceClient(plugin) {
     hasStoredPassword: (params) => invoke('hasStoredPassword', params),
     clearSession: (params) => invoke('clearSession', params),
     logout: (params) => invoke('logout', params),
-    getLoginDiagnostics: (params) => invoke('getLoginDiagnostics', params),
   };
 }
