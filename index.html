@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" data-ef-variant="standard" data-ef-motion="calm">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)" />
+    <title>FoxClass</title>
+    <script src="./variant.js"></script>
+    <script>
+      (() => {
+        try {
+          const mode = localStorage.getItem('foxclass.themeMode') || 'auto';
+          const hour = new Date().getHours();
+          const dark = mode === 'dark' || (mode !== 'light' && (hour < 8 || hour >= 22));
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch {
+          // The app applies the theme after boot.
+        }
+      })();
+    </script>
+  </head>
+  <body class="ef ef-contours">
+    <div id="app">
+      <div class="boot-screen">
+        <h1>FOXCLASS</h1>
+        <p class="ef-pair"><span class="ef-eyebrow slash">Starting</span><span>正在打开课表</span></p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

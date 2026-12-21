@@ -1,0 +1,9 @@
+{
+  "appId": "com.foxclass.app",
+  "appName": "FoxClass",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "server": {
+    "androidScheme": "https"
+  }
+}

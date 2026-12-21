@@ -1,30 +1,17 @@
-# Android / Gradle
-*.iml
-.gradle/
-local.properties
-keystore.properties
-.idea/
-.DS_Store
-build/
-captures/
-.externalNativeBuild/
-.cxx/
+node_modules/
+dist/
+.vite/
+.tmp/
+.pnpm-store/
+*.log
+android/.gradle/
 android/.kotlin/
-
-# Build outputs
-*.apk
-*.aab
-*.ap_
-*.dex
-
-# Signing material — never commit
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
 *.jks
 *.keystore
 *.p12
-release/
-keystore/
-
-# Reports
-lint-results*.html
-lint-results*.xml
-test-results/
+.DS_Store
+Thumbs.db
