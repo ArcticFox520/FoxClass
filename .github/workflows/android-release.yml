@@ -225,12 +225,9 @@ jobs:
             echo "::error::artifact 中缺少 APK"
             exit 1
           fi
+          NOTES=$(printf 'FoxClass %s\n\n- versionName: %s\n- versionCode: %s\n- 由手动触发的 Android Release Build 工作流构建并通过签名校验\n' "$TAG" "$VERSION_NAME" "$VERSION_CODE")
           gh release create "$TAG" "$APK" \
             --repo "$GITHUB_REPOSITORY" \
             --title "FoxClass $TAG" \
-            --notes "FoxClass $TAG
-
-- versionName: $VERSION_NAME
-- versionCode: $VERSION_CODE
-- 由手动触发的 Android Release Build 工作流构建并通过签名校验" \
+            --notes "$NOTES" \
             --target "$GITHUB_SHA"
