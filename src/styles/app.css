@@ -1617,20 +1617,6 @@ button.course-block.is-narrow .course-title {
   overflow-wrap: anywhere;
 }
 
-.fc-kv-list .fc-kv-link {
-  color: var(--ef-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--ef-signal);
-  text-decoration-thickness: 0.32em;
-  text-underline-offset: -0.1em;
-  text-decoration-skip-ink: none;
-}
-
-:root[data-theme='dark'] .fc-kv-list .fc-kv-link {
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.18em;
-}
-
 .fc-hidden-list {
   margin: 0;
 }

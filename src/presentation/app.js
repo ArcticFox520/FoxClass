@@ -918,8 +918,12 @@ function renderSettingsPage(state) {
         <div><span>应用版本</span><b>${esc(APP_VERSION)}</b></div>
         <div><span>Application ID</span><b>com.foxclass.app</b></div>
         <div><span>SQLite Schema</span><b>v1</b></div>
-        <div><span>应用反馈</span><b><a class="fc-kv-link" href="https://qm.qq.com/q/cHenoHqIX6" target="_blank" rel="noopener noreferrer">https://qm.qq.com/q/cHenoHqIX6</a></b></div>
-        <div><span>联系作者</span><b><a class="fc-kv-link" href="https://github.com/ArcticFox520" target="_blank" rel="noopener noreferrer">https://github.com/ArcticFox520</a></b></div>
+      </div>
+      <div class="fc-panel">
+        <p class="ef-actions">
+          <button class="ef-btn small" type="button" data-action="open-feedback">应用反馈</button>
+          <button class="ef-btn small" type="button" data-action="open-author">联系作者</button>
+        </p>
       </div>
     </div>
   </section>`;
@@ -2713,6 +2717,19 @@ export function mountFoxClassApp({
     }
     if (action === 'export-diagnostics') {
       await exportDiagnosticsData();
+      return;
+    }
+    if (action === 'open-feedback' || action === 'open-author') {
+      const url =
+        action === 'open-feedback'
+          ? 'https://qm.qq.com/q/cHenoHqIX6'
+          : 'https://github.com/ArcticFox520';
+      const link = document.createElement('a');
+      link.href = url;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
       return;
     }
     if (action === 'open-source-login') {
